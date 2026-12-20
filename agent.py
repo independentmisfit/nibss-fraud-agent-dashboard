@@ -59,17 +59,29 @@ def evaluate_transaction_by_id(tx_id):
 
     record = row_match.iloc[0]
 
-    # Raw input columns expected by the preprocessor pipeline
-    raw_cols = [
-        'amount_ngn', 'hour_of_day', 'day_of_week', 'is_weekend', 'customer_age',
-        'total_past_transactions', 'historical_average_amount_ngn', 'amount_to_avg_ratio',
-        'transactions_last_24h', 'amount_last_24h_ngn', 'is_inter_state_tx',
-        'account_age_days', 'days_since_last_tx', 'is_night_tx',
-        'channel', 'customer_age_group', 'velocity_flag'
-    ]
+    # Map columns from demo_transactions_full.csv to match expected raw pipeline inputs
+    mapped_data = {
+        'amount_ngn': float(record.get('amount', 0.0)),
+        'hour_of_day': int(record.get('hour', 12)),
+        'day_of_week': int(record.get('day_of_week', 0)),
+        'is_weekend': int(record.get('is_weekend', 0)),
+        'customer_age': 35,  # Default fallback placeholder as it is missing in the demo CSV
+        'total_past_transactions': int(record.get('tx_count_total', 0)),
+        'historical_average_amount_ngn': float(record.get('amount_mean_total', 0.0)),
+        'amount_to_avg_ratio': float(record.get('amount_vs_mean_ratio', 1.0)),
+        'transactions_last_24h': int(record.get('tx_count_24h', 1)),
+        'amount_last_24h_ngn': float(record.get('amount_sum_24h', 0.0)),
+        'is_inter_state_tx': 0,  # Default fallback placeholder
+        'account_age_days': 365,  # Default fallback placeholder
+        'days_since_last_tx': 1.0,  # Default fallback placeholder
+        'is_night_tx': 1 if int(record.get('hour', 12)) in [23, 0, 1, 2, 3, 4, 5] else 0,
+        'channel': str(record.get('channel', 'Web')),
+        'customer_age_group': str(record.get('age_group', 'Adult')),
+        'velocity_flag': 'suspicious' if float(record.get('velocity_score', 0)) > 0.7 else 'normal'
+    }
 
     # Select raw columns and reshape to DataFrame
-    raw_input_df = pd.DataFrame([record[raw_cols]])
+    raw_input_df = pd.DataFrame([mapped_data])
 
     # Preprocess raw columns to construct structural features expected by XGBoost
     try:
@@ -91,14 +103,14 @@ def evaluate_transaction_by_id(tx_id):
         },
         'customer': {
             'customer_id': str(record.get('customer_id', 'N/A')),
-            'age_group': str(record.get('customer_age_group', 'N/A')),
-            'total_past_transactions': int(record.get('total_past_transactions', 0)),
-            'historical_average_amount': float(record.get('historical_average_amount_ngn', 0))
+            'age_group': str(record.get('age_group', 'N/A')),
+            'total_past_transactions': int(record.get('tx_count_total', 0)),
+            'historical_average_amount': float(record.get('amount_mean_total', 0.0))
         },
         'velocity': {
-            'transactions_last_24h': int(record.get('transactions_last_24h', 1)),
-            'amount_last_24h_ngn': float(record.get('amount_last_24h_ngn', 0)),
-            'velocity_flag': str(record.get('velocity_flag', 'normal'))
+            'transactions_last_24h': int(record.get('tx_count_24h', 1)),
+            'amount_last_24h_ngn': float(record.get('amount_sum_24h', 0.0)),
+            'velocity_flag': 'suspicious' if float(record.get('velocity_score', 0)) > 0.7 else 'normal'
         }
     }
     return metrics, None
@@ -114,13 +126,14 @@ def run_fraud_investigation(tx_id):
 
     prompt = f"""
     You are an expert NIBSS Fraud Investigator. Formulate a concise forensic report for the following transaction data:\n
-    Transaction ID: {tx_id}
-    Fraud Probability: {metrics['assessment']['fraud_probability']:.2%}
-    Model Determination: {metrics['assessment']['model_view'].upper()}
-    Customer Summary: Total {metrics['customer']['total_past_transactions']} transactions, averaging ₦{metrics['customer']['historical_average_amount']:,} each.
-    Recent Velocity Flags: {metrics['velocity']['transactions_last_24h']} transaction(s) in last 24h, marked as '{metrics['velocity']['velocity_flag'].upper()}'.
-    
+    Transaction ID: {tx_id}\n
+    Fraud Probability: {metrics['assessment']['fraud_probability']:.2%}\n
+    Model Determination: {metrics['assessment']['model_view'].upper()}\n
+    Customer Summary: Total {metrics['customer']['total_past_transactions']} transactions, averaging ₦{metrics['customer']['historical_average_amount']:,} each.\n
+    Recent Velocity Flags: {metrics['velocity']['transactions_last_24h']} transaction(s) in last 24h, marked as '{metrics['velocity']['velocity_flag'].upper()}'.\n
+    \n
     Provide clear, actionable investigator insights and recommended actions (e.g., Hold Account, Call Customer, Whitelist) in exactly 3 short bullet points.
+
     """
 
     try:
