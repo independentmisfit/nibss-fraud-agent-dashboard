@@ -48,32 +48,39 @@ except Exception as e:
     demo_df = None
 
 def evaluate_transaction_by_id(tx_id):
-    """Locate a demo transaction by ID and evaluate fraud risk"""
+    """Locate a demo transaction by ID, preprocess raw features, and evaluate fraud risk"""
     if demo_df is None or model is None or preprocessor is None:
         return None, "Model artifacts or demo transaction dataset missing."
-    
+
     # Search for record
     row_match = demo_df[demo_df['transaction_id'] == tx_id]
     if row_match.empty:
         return None, f"Transaction ID {tx_id} not found in database."
-    
+
     record = row_match.iloc[0]
-    
-    # Setup features for prediction
-    feature_cols = [
-        'amount_ngn', 'hour_of_day', 'day_of_week', 'is_weekend', 'customer_age', 
-        'total_past_transactions', 'historical_average_amount_ngn', 'amount_to_avg_ratio', 
-        'transactions_last_24h', 'amount_last_24h_ngn', 'is_inter_state_tx', 
-        'account_age_days', 'days_since_last_tx', 'is_night_tx', 'channel_ATM', 
-        'channel_Mobile', 'channel_POS', 'channel_Web', 'customer_age_group_Adult', 
-        'customer_age_group_Senior', 'customer_age_group_Youth', 'velocity_flag_high', 
-        'velocity_flag_normal', 'velocity_flag_suspicious'
+
+    # Raw input columns expected by the preprocessor pipeline
+    raw_cols = [
+        'amount_ngn', 'hour_of_day', 'day_of_week', 'is_weekend', 'customer_age',
+        'total_past_transactions', 'historical_average_amount_ngn', 'amount_to_avg_ratio',
+        'transactions_last_24h', 'amount_last_24h_ngn', 'is_inter_state_tx',
+        'account_age_days', 'days_since_last_tx', 'is_night_tx',
+        'channel', 'customer_age_group', 'velocity_flag'
     ]
-    
-    pred_input = pd.DataFrame([record[feature_cols]])
+
+    # Select raw columns and reshape to DataFrame
+    raw_input_df = pd.DataFrame([record[raw_cols]])
+
+    # Preprocess raw columns to construct structural features expected by XGBoost
+    try:
+        pred_input = preprocessor.transform(raw_input_df)
+    except Exception as e:
+        return None, f"Failed to preprocess transaction: {e}"
+
+    # Get fraud probability estimate
     probabilities = model.predict_proba(pred_input)[0]
     fraud_prob = float(probabilities[1])
-    
+
     # Compile indicators
     metrics = {
         'assessment': {
@@ -101,28 +108,21 @@ def run_fraud_investigation(tx_id):
     metrics, err = evaluate_transaction_by_id(tx_id)
     if err:
         return f"Investigation halted: {err}"
-    
+
     if client is None:
         return "Investigation output: Gemini API key is missing or invalid. Check Streamlit Secrets or Environment Keys."
-    
+
     prompt = f"""
-    You are an expert NIBSS Fraud Investigator. Formulate a concise forensic report for the following transaction data:
-
+    You are an expert NIBSS Fraud Investigator. Formulate a concise forensic report for the following transaction data:\n
     Transaction ID: {tx_id}
-
     Fraud Probability: {metrics['assessment']['fraud_probability']:.2%}
-
     Model Determination: {metrics['assessment']['model_view'].upper()}
-
-    Customer History Summary: Total {metrics['customer']['total_past_transactions']} transactions, averaging ₦{metrics['customer']['historical_average_amount']:,} per transaction.
-
+    Customer Summary: Total {metrics['customer']['total_past_transactions']} transactions, averaging ₦{metrics['customer']['historical_average_amount']:,} each.
     Recent Velocity Flags: {metrics['velocity']['transactions_last_24h']} transaction(s) in last 24h, marked as '{metrics['velocity']['velocity_flag'].upper()}'.
-
     
-
     Provide clear, actionable investigator insights and recommended actions (e.g., Hold Account, Call Customer, Whitelist) in exactly 3 short bullet points.
     """
-    
+
     try:
         response = client.models.generate_content(
             model='gemini-2.5-flash-lite',
