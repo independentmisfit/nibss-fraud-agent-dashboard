@@ -55,13 +55,13 @@ def evaluate_transaction_by_id(tx_id):
 
     record = row_match.iloc[0]
 
-    # Use the exact 24 features expected by the preprocessor
+    # Order columns exactly as defined in ColumnTransformer index and categorical arrays
     raw_cols = [
-        'amount', 'channel', 'merchant_category', 'bank', 'location', 'age_group', 
-        'hour', 'day_of_week', 'month', 'is_weekend', 'is_peak_hour', 'tx_count_24h', 
-        'amount_sum_24h', 'amount_mean_7d', 'amount_std_7d', 'hour_sin', 'hour_cos', 
-        'day_sin', 'day_cos', 'month_sin', 'month_cos', 'amount_log', 'amount_rounded', 
-        'merchant_risk_score'
+        'amount', 'hour', 'day_of_week', 'month', 'is_weekend', 'is_peak_hour',
+        'tx_count_24h', 'amount_sum_24h', 'amount_mean_7d', 'amount_std_7d',
+        'hour_sin', 'hour_cos', 'day_sin', 'day_cos', 'month_sin', 'month_cos',
+        'amount_log', 'amount_rounded', 'merchant_risk_score',
+        'channel', 'merchant_category', 'bank', 'location', 'age_group'
     ]
 
     # Extract features directly from record as a dict
