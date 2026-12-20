@@ -3,14 +3,12 @@ import pandas as pd
 import joblib
 from google import genai
 
-# Safely import streamlit for secrets usage when deployed on Streamlit Cloud
 try:
     import streamlit as st
     is_streamlit = True
 except ImportError:
     is_streamlit = False
 
-# Retrieve Gemini API Key gracefully regardless of runtime platform
 api_key = None
 if is_streamlit:
     try:
@@ -28,7 +26,6 @@ if not api_key:
     except Exception:
         pass
 
-# Initialize the Google GenAI Client
 try:
     if api_key:
         client = genai.Client(api_key=api_key)
@@ -37,7 +34,6 @@ try:
 except Exception as e:
     client = None
 
-# Load Model Artifacts and Preprocessor
 try:
     model = joblib.load("fraud_model.joblib")
     preprocessor = joblib.load("preprocessor.joblib")
@@ -59,31 +55,24 @@ def evaluate_transaction_by_id(tx_id):
 
     record = row_match.iloc[0]
 
-    # Map columns from demo_transactions_full.csv to match expected raw pipeline inputs
-    mapped_data = {
-        'amount_ngn': float(record.get('amount', 0.0)),
-        'hour_of_day': int(record.get('hour', 12)),
-        'day_of_week': int(record.get('day_of_week', 0)),
-        'is_weekend': int(record.get('is_weekend', 0)),
-        'customer_age': 35,  # Default fallback placeholder as it is missing in the demo CSV
-        'total_past_transactions': int(record.get('tx_count_total', 0)),
-        'historical_average_amount_ngn': float(record.get('amount_mean_total', 0.0)),
-        'amount_to_avg_ratio': float(record.get('amount_vs_mean_ratio', 1.0)),
-        'transactions_last_24h': int(record.get('tx_count_24h', 1)),
-        'amount_last_24h_ngn': float(record.get('amount_sum_24h', 0.0)),
-        'is_inter_state_tx': 0,  # Default fallback placeholder
-        'account_age_days': 365,  # Default fallback placeholder
-        'days_since_last_tx': 1.0,  # Default fallback placeholder
-        'is_night_tx': 1 if int(record.get('hour', 12)) in [23, 0, 1, 2, 3, 4, 5] else 0,
-        'channel': str(record.get('channel', 'Web')),
-        'customer_age_group': str(record.get('age_group', 'Adult')),
-        'velocity_flag': 'suspicious' if float(record.get('velocity_score', 0)) > 0.7 else 'normal'
-    }
+    # Use the exact 24 features expected by the preprocessor
+    raw_cols = [
+        'amount', 'channel', 'merchant_category', 'bank', 'location', 'age_group', 
+        'hour', 'day_of_week', 'month', 'is_weekend', 'is_peak_hour', 'tx_count_24h', 
+        'amount_sum_24h', 'amount_mean_7d', 'amount_std_7d', 'hour_sin', 'hour_cos', 
+        'day_sin', 'day_cos', 'month_sin', 'month_cos', 'amount_log', 'amount_rounded', 
+        'merchant_risk_score'
+    ]
 
-    # Select raw columns and reshape to DataFrame
+    # Extract features directly from record as a dict
+    mapped_data = {}
+    for col in raw_cols:
+        mapped_data[col] = record.get(col)
+
+    # Reshape to DataFrame
     raw_input_df = pd.DataFrame([mapped_data])
 
-    # Preprocess raw columns to construct structural features expected by XGBoost
+    # Preprocess raw columns using ColumnTransformer
     try:
         pred_input = preprocessor.transform(raw_input_df)
     except Exception as e:
@@ -133,7 +122,6 @@ def run_fraud_investigation(tx_id):
     Recent Velocity Flags: {metrics['velocity']['transactions_last_24h']} transaction(s) in last 24h, marked as '{metrics['velocity']['velocity_flag'].upper()}'.\n
     \n
     Provide clear, actionable investigator insights and recommended actions (e.g., Hold Account, Call Customer, Whitelist) in exactly 3 short bullet points.
-
     """
 
     try:
