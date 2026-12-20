@@ -73,13 +73,27 @@ if tx_id_input:
 
         col_left, col_right = st.columns(2)
         with col_left:
-            st.markdown("### 🔍 Detailed Metadata Profiles")
-            st.json(metrics)
+            st.markdown("### 🔍 Transaction Profile Details")
+            
+            # Better non-JSON row layout for customer metrics
+            st.markdown("#### 👤 Customer Account Analysis")
+            sub_cols1 = st.columns(2)
+            sub_cols1[0].write(f"**Customer ID:** `{metrics['customer']['customer_id']}`")
+            sub_cols1[1].write(f"**Age Group:** {metrics['customer']['age_group']}")
+            
+            sub_cols2 = st.columns(2)
+            sub_cols2[0].write(f"**Total Past Transactions:** {metrics['customer']['total_past_transactions']}")
+            sub_cols2[1].write(f"**Historical Avg Amount:** ₦{metrics['customer']['historical_average_amount']:,}")
+            
+            st.markdown("#### ⚡ Velocity Flags (24-Hour Window)")
+            sub_cols3 = st.columns(2)
+            sub_cols3[0].write(f"**Transactions Last 24h:** {metrics['velocity']['transactions_last_24h']}")
+            sub_cols3[1].write(f"**Velocity Flag:** `{metrics['velocity']['velocity_flag'].upper()}`")
 
         with col_right:
             st.markdown("### 🧠 AI Copilot Forensic Analysis")
             if st.button("Run AI Forensic Investigation"):
-                with st.spinner("Generating comprehensive investigator report..."):
+                with st.spinner("Generating comprehensive investigator report... "):
                     report = run_fraud_investigation(tx_id_input)
                     st.session_state["latest_report"] = report
 
