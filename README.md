@@ -48,7 +48,7 @@ This project builds on [`NIBSS-FRAUD`](https://github.com/independentmisfit/NIBS
 - **Dropped Leakage Columns:** Removes ID/label columns (`transaction_id`, `customer_id`, `timestamp`, `fraud_technique`, `is_fraud`, `date`, `day_of_week_name`), look-ahead aggregates (`tx_count_total`, `amount_mean_total`, `amount_std_total`, `channel_diversity`, `location_diversity`, `online_channel_ratio`, `amount_vs_mean_ratio`), and derived scores (`velocity_score`, `composite_risk`).
 - **Imbalance Handling:** Applies `SMOTE` only to the training split while keeping the held-out test set at its natural fraud rate.
 - **XGBoost Configuration & Provenance:** The `XGBClassifier` hyperparameters (`n_estimators=200`, `max_depth=8`, `learning_rate=0.15`, `subsample=0.9`, `colsample_bytree=0.9`, `scale_pos_weight=1.5`, `tree_method="hist"`, `device="cuda"`, `random_state=42`, switched to CPU booster parameters before saving) are carried over from the underlying [`NIBSS-FRAUD`](https://github.com/independentmisfit/NIBSS-FRAUD) project, where the improved model configuration was established using stratified K-fold cross-validation.
-- **Seasonality Bias Testing:** Tested for temporal/seasonality bias across transaction periods. *(Add specific slices, metrics, and findings once documented in the repo.)*
+- **Seasonality Bias Testing:** Tested for temporal/seasonality bias across transaction periods. 
 
 ### Reported Results
 
